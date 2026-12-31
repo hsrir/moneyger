@@ -138,7 +138,7 @@
     </div>
     
     <div class="form-row">
-      <input type="text" id="new-name" placeholder="名前" onkeydown="handleNameKeydown(event)">
+      <input type="text" id="new-name" placeholder="名前（未入力で A）" onkeydown="handleNameKeydown(event)">
       <button type="button" onclick="addParticipant()" style="background:#4b5563; color:white;">追加</button>
     </div>
     <div id="participant-tags" class="tags"></div>
@@ -179,7 +179,22 @@
   let nextParticipantId = 1;
   let nextRoundId = 2;
 
+  function getAutoName(index) {
+    let label = '';
+    let n = index;
+    while (n >= 0) {
+      label = String.fromCharCode((n % 26) + 65) + label;
+      n = Math.floor(n / 26) - 1;
+    }
+    return label;
+  }
+
   function renderAll() {
+    const newNameInput = document.getElementById('new-name');
+    if (newNameInput) {
+      newNameInput.placeholder = `名前（未入力で ${getAutoName(participants.length)}）`;
+    }
+
     const tagsContainer = document.getElementById('participant-tags');
     tagsContainer.innerHTML = participants.map(function(p) {
       return `<span class="tag">
@@ -315,8 +330,10 @@
 
   function addParticipant() {
     const input = document.getElementById('new-name');
-    const name = input.value.trim().replace(/['"]/g, '');
-    if (!name) return;
+    let name = input.value.trim().replace(/['"]/g, '');
+    if (!name) {
+      name = getAutoName(participants.length);
+    }
 
     const newId = nextParticipantId++;
     participants.push({ id: newId, name: name });
@@ -375,13 +392,13 @@
     participants.forEach(function(p) { balances[p.id] = 0; });
     let detailsText = "";
 
-    // 【追加】全ラウンドを通して、立て替えた人が完全に1人だけか判定
+    // 全ラウンドを通して、立て替えた人が完全に1人だけか判定
     let payerSet = new Set();
 
     rounds.forEach(function(r, index) {
       if (!r.payerId || !r.amount) return;
 
-      payerSet.add(r.payerId); // 立て替えた人を記録
+      payerSet.add(r.payerId);
 
       let payerObj = participants.find(function(p) { return p.id === r.payerId; });
       const payerName = payerObj ? payerObj.name : "不明";
@@ -416,7 +433,6 @@
       balances[r.payerId] += roundCollected;
     });
 
-    // payerSet（立て替え者リスト）の種類が1つだけなら、同一人物のみと判定
     let isSinglePayer = payerSet.size === 1;
 
     let debtors = [];   
@@ -441,7 +457,6 @@
       let settleAmount = Math.min(debtor.amount, creditor.amount);
       
       if (settleAmount > 0) {
-        // 【追加】立て替えが1人だけなら文言をシンプルにする
         if (isSinglePayer) {
           transactions.push("・" + debtor.name + "さん： " + settleAmount.toLocaleString() + "円");
         } else {
